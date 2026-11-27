@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Mic, MicOff, Pause, Play, Square, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, Pause, Play, Stop, VolumeHigh, VolumeX } from "reicon-react";
 import { useEffect, useState } from "react";
 import type { AudioWarningEvent, CaptureStats, LiveAudioInput, RecordingState, StorageWarningEvent } from "./domain";
 import { useI18n } from "./i18n";
-import "./recording-controls.css";
+import "./capture-toolbar.css";
 
 function formatElapsed(milliseconds: number) {
   const totalSeconds = Math.floor(milliseconds / 1000);
@@ -166,24 +166,27 @@ export function RecordingControls() {
     && storageWarning?.health !== "unavailable";
 
   return (
-    <main className="recording-controls-shell">
-      <div className="recording-controls-bar">
-        <span className="recording-state">{t(stopping ? "正在保存" : phase === "paused" ? "已暂停" : "录制中")}</span>
-        <strong>{formatElapsed(stats?.elapsedMs ?? 0)}</strong>
+    <main className="capture-toolbar" data-phase={phase}>
+      <div className="capture-readout">
+        <div className="capture-time">
+          <strong>{formatElapsed(stats?.elapsedMs ?? 0)}</strong>
+          <span className="recording-state">{t(stopping ? "正在保存" : phase === "paused" ? "已暂停" : "录制中")}</span>
+        </div>
         <small
-          className={statusMessage ? `recording-controls-message${statusIsWarning ? " warning" : ""}` : undefined}
+          className={statusMessage ? statusIsWarning ? "capture-warning" : "capture-error" : undefined}
           title={statusMessage ?? `${statsLabel}${stats?.videoEncoder.name ? ` · ${stats.videoEncoder.name}` : ""}`}
         >
           {statusMessage ?? statsLabel}
         </small>
+      </div>
         {systemAudio?.enabled && (
-          <button className={`audio-control ${systemAudio.muted ? "muted" : ""}`} disabled={stopping || systemAudio.disconnected} title={t(systemAudio.disconnected ? "系统声音设备已断开" : systemAudio.muted ? "恢复系统声音" : "静音系统声音")} onClick={() => void toggleMute("systemAudio", systemAudio)}>
-            {systemAudio.muted || systemAudio.disconnected ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          <button className="audio-control" aria-pressed={!systemAudio.muted && !systemAudio.disconnected} disabled={stopping || systemAudio.disconnected} title={t(systemAudio.disconnected ? "系统声音设备已断开" : systemAudio.muted ? "恢复系统声音" : "静音系统声音")} onClick={() => void toggleMute("systemAudio", systemAudio)}>
+            {systemAudio.muted || systemAudio.disconnected ? <VolumeX size={15} /> : <VolumeHigh size={15} />}
             {t("系统声")}
           </button>
         )}
         {microphone?.enabled && (
-          <button className={`audio-control ${microphone.muted ? "muted" : ""}`} disabled={stopping || microphone.disconnected} title={t(microphone.disconnected ? "麦克风已断开" : microphone.muted ? "恢复麦克风" : "静音麦克风")} onClick={() => void toggleMute("microphone", microphone)}>
+          <button className="audio-control" aria-pressed={!microphone.muted && !microphone.disconnected} disabled={stopping || microphone.disconnected} title={t(microphone.disconnected ? "麦克风已断开" : microphone.muted ? "恢复麦克风" : "静音麦克风")} onClick={() => void toggleMute("microphone", microphone)}>
             {microphone.muted || microphone.disconnected ? <MicOff size={15} /> : <Mic size={15} />}
             {t("麦克风")}
           </button>
@@ -192,10 +195,9 @@ export function RecordingControls() {
           {phase === "paused" ? <Play size={15} /> : <Pause size={15} />}
           {t(phase === "paused" ? "继续" : "暂停")}
         </button>
-        <button className="finish" disabled={stopping} onClick={() => void stopAndSave()}>
-          <Square size={14} />{t(stopping ? "保存中…" : "停止并保存")}
+        <button className="primary" disabled={stopping} onClick={() => void stopAndSave()}>
+          <Stop size={14} />{t(stopping ? "保存中…" : "停止并保存")}
         </button>
-      </div>
     </main>
   );
 }

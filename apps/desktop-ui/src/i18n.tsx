@@ -6,6 +6,9 @@ const STORAGE_KEY = "screenharbor.locale";
 const LOCALE_EVENT = "screenharbor:locale-changed";
 
 const english: Record<string, string> = {
+  "不启用": "Off", "推荐 {fps} fps": "Recommended {fps} fps",
+  "不适用": "Not applicable",
+  "声音": "Audio", "文件": "Files", "系统默认": "System default", "生成轻量预览": "Generate preview",
   "保留原始分辨率": "Preserves the original resolution",
   "主视频": "Main video", "主视频输出": "Main video output",
   "视频格式": "Video format", "视频画质": "Video quality",
@@ -47,6 +50,7 @@ const english: Record<string, string> = {
   "录制系统声音": "Record system audio", "输出文件": "Output files", "高清母版": "High-quality master",
   "原始分辨率": "Native resolution", "同时生成轻量预览": "Also create a lightweight preview", "生成轻量预览和封面": "Create lightweight preview and covers",
   "保存位置": "Save location", "选择中…": "Choosing…", "更改": "Change", "未完成录制": "Incomplete recordings",
+  "可用 {free}": "{free} free", "共 {total}": "{total} total", "容量暂不可用": "Capacity unavailable",
   "异常退出留下的文件已原样保留，可打开位置检查或移入回收站。": "Files left by an unexpected exit have been preserved. Open their location to inspect them or move them to the Recycle Bin.",
   "打开位置": "Open location", "删除未完成录制 {name}": "Delete incomplete recording {name}", "最近录制": "Recent recordings",
   "收起": "Show less", "查看全部": "View all", "还没有录制": "No recordings yet", "完成的内容会出现在这里": "Completed recordings will appear here",
@@ -57,7 +61,7 @@ const english: Record<string, string> = {
   "轻量预览生成失败": "Lightweight preview failed", "轻量预览等待处理": "Lightweight preview queued", "仅高清母版": "High-quality master only",
   "智能选择区域": "Smart area selection", "{countdown} 秒后开始": "Starting in {countdown} sec", "正在开始": "Starting",
   "等待选区": "Waiting for selection", "单击选窗口 · 拖动自由框选 · Esc 取消": "Click a window · Drag to select an area · Esc to cancel",
-  "Esc 取消": "Esc to cancel", "正在启动录制": "Starting recording", "拖边框缩放 · 顶部手柄移动": "Drag edges to resize · Drag top handle to move",
+  "Esc 取消": "Esc to cancel", "正在启动录制": "Starting recording",
   "重新框选": "Select again", "开始录制": "Start recording", "无法启动录制：{error}": "Unable to start recording: {error}",
   "无法读取录制状态：{error}": "Unable to read recording status: {error}", "无法刷新录制状态：{error}": "Unable to refresh recording status: {error}",
   "录制进程状态不可用：{error}": "Recording process status unavailable: {error}", "保存录制失败：{error}": "Unable to save recording: {error}",

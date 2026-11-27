@@ -1,19 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
+  Layers,
   Trash2,
+  VideoPlay,
   X,
-} from "lucide-react";
+} from "reicon-react";
 import { useEffect, useRef, useState } from "react";
 import { isTauriRuntime } from "./bridge";
 import { HomeScreen } from "./HomeScreen";
+import { Picker } from "./Picker";
 import { useI18n } from "./i18n";
 import { useAppStore } from "./store";
-import type { DisplayChangeEvent, FinalizationEvent, InterruptedRecording, MainFormat, VideoQuality, OutputFormat, OutputResolution, RecordingState } from "./domain";
+import type { AppSnapshot, DisplayChangeEvent, FinalizationEvent, InterruptedRecording, MainFormat, VideoQuality, OutputFormat, OutputResolution, RecordingState } from "./domain";
 import "./styles.css";
 
 type ResolutionChoice = "native" | "1080p" | "720p";
 type PreviewResolutionChoice = "480p" | "360p" | "240p";
+
+function sizeOption<V extends string>(value: V) { return { value, label: value }; }
+function fpsOption(fps: number) { return { value: String(fps), label: `${fps} fps` }; }
 
 function waitForRemovalTransition() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
@@ -214,6 +220,20 @@ export function App() {
     }
   };
 
+  const changeHomeOutput = async (patch: Partial<Pick<AppSnapshot, "mainFormat" | "captureFps" | "outputResolution">>) => {
+    const fps = patch.captureFps ?? snapshot.captureFps;
+    setSavingSettings(true);
+    try {
+      await updateOutputSettings(fps, patch.outputResolution ?? snapshot.outputResolution,
+        snapshot.previewFormat, snapshot.previewResolution, Math.min(snapshot.previewFps, fps),
+        patch.mainFormat ?? snapshot.mainFormat, snapshot.mainQuality);
+    } catch {
+      // The store displays the native error in the home alert.
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   const exceedsMonitorRefresh = snapshot.monitorRefreshRateHz !== undefined
     && draftFps > snapshot.monitorRefreshRateHz + 1;
   const draftOutputResolution = outputResolution(draftResolution);
@@ -326,6 +346,8 @@ export function App() {
     <>
       <HomeScreen
         snapshot={snapshot}
+        savingOutput={savingSettings}
+        onChangeOutput={changeHomeOutput}
         alert={error ?? finalizationError}
         savingAudio={savingAudio}
         savingPreview={savingPreview}
@@ -382,131 +404,66 @@ export function App() {
         }}>
           <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
             <header>
-              <div><p>{t("录制设置")}</p><h2 id="settings-title">{t("视频")}</h2></div>
+              <h2 id="settings-title">{t("录制设置")}</h2>
               <button className="icon-button" aria-label={t("关闭设置")} disabled={savingSettings} onClick={() => setSettingsOpen(false)}><X size={18} /></button>
             </header>
             <div className="settings-body">
-              <div className="setting-group language-settings">
-                <div className="countdown-setting-head">
-                  <h3>{t("语言")}</h3>
-                  <div className="compact-options" role="radiogroup" aria-label={t("语言")}>
-                    <button type="button" role="radio" aria-checked={locale === "zh-CN"} className={locale === "zh-CN" ? "selected" : ""} onClick={() => setLocale("zh-CN")}>{t("中文（简体）")}</button>
-                    <button type="button" role="radio" aria-checked={locale === "en"} className={locale === "en" ? "selected" : ""} onClick={() => setLocale("en")}>{t("英文")}</button>
-                  </div>
+              <div className="general-settings">
+                <div><span>{t("语言")}</span>
+                  <Picker variant="setting" label={t("语言")} value={locale} disabled={savingSettings}
+                    options={[{ value: "zh-CN", label: "简体中文" }, { value: "en", label: "English" }]} onChange={setLocale} />
+                </div>
+                <div><span>{t("开始倒计时")}</span>
+                  <Picker variant="setting" label={t("开始倒计时")} value={draftCountdownEnabled ? String(draftCountdownSeconds) : "off"}
+                    disabled={savingSettings} options={[{ value: "off", label: t("不启用") }, ...[3, 5, 10].map(seconds => ({ value: String(seconds), label: t("{seconds} 秒", { seconds }) }))]}
+                    onChange={value => {
+                      setDraftCountdownEnabled(value !== "off");
+                      if (value !== "off") setDraftCountdownSeconds(Number(value));
+                    }} />
                 </div>
               </div>
-              <div className="setting-group countdown-settings">
-                <div className="countdown-setting-head">
-                  <h3>{t("开始倒计时")}</h3>
-                  <div className="countdown-setting-actions">
-                    {draftCountdownEnabled && (
-                      <div className="compact-options countdown-options" role="radiogroup" aria-label={t("倒计时时长")}>
-                        {[3, 5, 10].map((seconds) => (
-                          <button
-                            key={seconds}
-                            type="button"
-                            role="radio"
-                            aria-checked={draftCountdownSeconds === seconds}
-                            className={draftCountdownSeconds === seconds ? "selected" : ""}
-                            onClick={() => setDraftCountdownSeconds(seconds)}
-                          >{t("{seconds} 秒", { seconds })}</button>
-                        ))}
-                      </div>
-                    )}
-                    <button
-                      className={`settings-switch${draftCountdownEnabled ? " enabled" : ""}`}
-                      type="button"
-                      role="switch"
-                      aria-checked={draftCountdownEnabled}
-                      aria-label={t("录制开始倒计时")}
-                      onClick={() => setDraftCountdownEnabled((enabled) => !enabled)}
-                    ><span /></button>
-                  </div>
-                </div>
-              </div>
-
-              <section className="settings-section" aria-labelledby="master-settings-heading">
-                <h3 id="master-settings-heading">{t("主视频输出")}</h3>
-                <div className="settings-grid master-settings-grid">
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="main-format-label">{t("视频格式")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="main-format-label">
-                      {([['mp4', 'MP4'], ['webm', 'WebM']] as const).map(([value, label]) => (
-                        <button key={value} type="button" role="radio" aria-checked={draftMainFormat === value} className={draftMainFormat === value ? "selected" : ""} onClick={() => setDraftMainFormat(value)}>{label}</button>
-                      ))}
-                    </div>
-                    <small>{t(draftMainFormat === "mp4" ? "兼容常见设备和播放器" : "适合网页播放，录制结束后需要额外处理时间")}</small>
-                  </div>
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="main-quality-label">{t("视频画质")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="main-quality-label">
-                      {([['low', '低画质'], ['balanced', '平衡'], ['high', '高画质']] as const).map(([value, label]) => (
-                        <button key={value} type="button" role="radio" aria-checked={draftMainQuality === value} className={draftMainQuality === value ? "selected" : ""} onClick={() => setDraftMainQuality(value)}>{t(label)}</button>
-                      ))}
-                    </div>
-                    <small>{t(draftMainQuality === "low" ? "文件更小，适合快速分享" : draftMainQuality === "balanced" ? "兼顾清晰度与文件大小，适合日常网页使用" : "优先保留细节，文件更大")}</small>
-                  </div>
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="output-resolution-label">{t("输出分辨率")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="output-resolution-label">
-                      {([['native', '原始'], ['1080p', '1080p'], ['720p', '720p']] as const).map(([value, label]) => (
-                        <button key={value} type="button" role="radio" aria-checked={draftResolution === value} className={draftResolution === value ? "selected" : ""} onClick={() => setDraftResolution(value)}>{t(label)}</button>
-                      ))}
-                    </div>
-                    <small>{draftResolution === "native" ? t("保留原始分辨率") : t("最高 {size}", { size: draftResolution === "1080p" ? "1920×1080" : "1280×720" })}</small>
-                  </div>
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="capture-fps-label">{t("录制帧率")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="capture-fps-label">
-                      {snapshot.supportedCaptureFps.map((fps) => (
-                        <button key={fps} type="button" role="radio" aria-checked={draftFps === fps} className={draftFps === fps ? "selected" : ""} onClick={() => {
-                          setDraftFps(fps);
-                          if (draftPreviewFps > fps) setDraftPreviewFps(fps);
-                        }}>{fps} FPS</button>
-                      ))}
-                    </div>
-                    <span className="settings-field-meta">
-                      {snapshot.monitorRefreshRateHz !== undefined ? t("当前屏幕 {hz} Hz", { hz: snapshot.monitorRefreshRateHz }) : t("未读取到屏幕刷新率")}
-                      {draftFps === snapshot.recommendedCaptureFps && <em>{t("推荐")}</em>}
-                    </span>
-                    {exceedsMonitorRefresh && (
-                      <p className="fps-warning" role="status">{t("该帧率高于当前屏幕刷新率，视频仍会按 {fps} FPS 输出，但可能包含重复帧并增加文件大小。", { fps: draftFps })}</p>
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              <section className="settings-section preview-settings-section" aria-labelledby="preview-settings-heading">
-                <h3 id="preview-settings-heading">{t("轻量预览")}</h3>
-                <div className="settings-grid preview-settings-grid">
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="preview-format-label">{t("格式")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="preview-format-label">
-                      {([['mp4', 'MP4'], ['webm', 'WebM'], ['animated_webp', 'WebP']] as const).map(([value, label]) => (
-                        <button key={value} type="button" role="radio" aria-checked={draftPreviewFormat === value} className={draftPreviewFormat === value ? "selected" : ""} onClick={() => setDraftPreviewFormat(value)}>{label}</button>
-                      ))}
-                    </div>
-                    <small>{t(draftPreviewFormat === "mp4" ? "H.264 + AAC，兼容性最好" : draftPreviewFormat === "webm" ? "VP9 + Opus，通常文件更小" : "动态图片，无音频")}</small>
-                  </div>
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="preview-resolution-label">{t("分辨率")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="preview-resolution-label">
-                      {([['480p', '480p'], ['360p', '360p'], ['240p', '240p']] as const).map(([value, label]) => (
-                        <button key={value} type="button" role="radio" aria-checked={draftPreviewResolution === value} className={draftPreviewResolution === value ? "selected" : ""} onClick={() => setDraftPreviewResolution(value)}>{label}</button>
-                      ))}
-                    </div>
-                    <small>{t("最高 {size}", { size: draftPreviewResolution === "480p" ? "854×480" : draftPreviewResolution === "360p" ? "640×360" : "426×240" })}</small>
-                  </div>
-                  <div className="settings-field">
-                    <span className="settings-field-label" id="preview-fps-label">{t("帧率")}</span>
-                    <div className="compact-options" role="radiogroup" aria-labelledby="preview-fps-label">
-                      {snapshot.supportedPreviewFps.filter((fps) => fps <= draftFps).map((fps) => (
-                        <button key={fps} type="button" role="radio" aria-checked={draftPreviewFps === fps} className={draftPreviewFps === fps ? "selected" : ""} onClick={() => setDraftPreviewFps(fps)}>{fps} FPS</button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </section>
+              <table className="output-settings">
+                <thead><tr><td /><th scope="col"><span><VideoPlay size={16} />{t("主视频")}</span></th><th scope="col"><span><Layers size={16} />{t("轻量预览")}</span></th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">{t("格式")}</th>
+                    <td><Picker variant="setting" label={t("主视频") + " · " + t("格式")} value={draftMainFormat} disabled={savingSettings}
+                      options={[{ value: "mp4", label: "MP4" }, { value: "webm", label: "WebM" }]} onChange={setDraftMainFormat}
+                      hint={t(draftMainFormat === "mp4" ? "兼容常见设备和播放器" : "适合网页播放，录制结束后需要额外处理时间")} /></td>
+                    <td><Picker variant="setting" label={t("轻量预览") + " · " + t("格式")} value={draftPreviewFormat} disabled={savingSettings}
+                      options={[{ value: "mp4", label: "MP4" }, { value: "webm", label: "WebM" }, { value: "animated_webp", label: "WebP" }]} onChange={setDraftPreviewFormat}
+                      hint={t(draftPreviewFormat === "mp4" ? "H.264 + AAC，兼容性最好" : draftPreviewFormat === "webm" ? "VP9 + Opus，通常文件更小" : "动态图片，无音频")} /></td>
+                  </tr>
+                  <tr><th scope="row">{t("分辨率")}</th>
+                    <td><Picker variant="setting" label={t("主视频") + " · " + t("分辨率")} value={draftResolution} disabled={savingSettings}
+                      options={[{ value: "native", label: t("原始") }, sizeOption("1080p"), sizeOption("720p")]} onChange={setDraftResolution}
+                      hint={draftResolution === "native" ? t("保留原始分辨率") : t("最高 {size}", { size: draftResolution === "1080p" ? "1920×1080" : "1280×720" })} /></td>
+                    <td><Picker variant="setting" label={t("轻量预览") + " · " + t("分辨率")} value={draftPreviewResolution} disabled={savingSettings}
+                      options={([ "480p", "360p", "240p" ] as const).map(sizeOption)} onChange={setDraftPreviewResolution}
+                      hint={t("最高 {size}", { size: draftPreviewResolution === "480p" ? "854×480" : draftPreviewResolution === "360p" ? "640×360" : "426×240" })} /></td>
+                  </tr>
+                  <tr><th scope="row">{t("帧率")}</th>
+                    <td><Picker variant="setting" label={t("主视频") + " · " + t("帧率")} value={String(draftFps)} disabled={savingSettings}
+                      options={snapshot.supportedCaptureFps.map(fpsOption)} onChange={value => {
+                        const fps = Number(value);
+                        setDraftFps(fps);
+                        if (draftPreviewFps > fps) setDraftPreviewFps(fps);
+                      }} /></td>
+                    <td><Picker variant="setting" label={t("轻量预览") + " · " + t("帧率")} value={String(draftPreviewFps)} disabled={savingSettings}
+                      options={snapshot.supportedPreviewFps.filter(fps => fps <= draftFps).map(fpsOption)} onChange={value => setDraftPreviewFps(Number(value))} /></td>
+                  </tr>
+                  <tr><th scope="row">{t("视频画质")}</th>
+                    <td><Picker variant="setting" label={t("视频画质")} value={draftMainQuality} disabled={savingSettings}
+                      options={[{ value: "low", label: t("低画质") }, { value: "balanced", label: t("平衡") }, { value: "high", label: t("高画质") }]} onChange={setDraftMainQuality}
+                      hint={t(draftMainQuality === "low" ? "文件更小，适合快速分享" : draftMainQuality === "balanced" ? "兼顾清晰度与文件大小，适合日常网页使用" : "优先保留细节，文件更大")} /></td>
+                    <td className="not-applicable"><span title={t("不适用")} aria-label={t("不适用")}>—</span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="display-note">
+                {snapshot.monitorRefreshRateHz !== undefined ? t("当前屏幕 {hz} Hz", { hz: snapshot.monitorRefreshRateHz }) : t("未读取到屏幕刷新率")}
+                {" · "}{t("推荐 {fps} fps", { fps: snapshot.recommendedCaptureFps })}
+              </p>
+              {exceedsMonitorRefresh && <p className="fps-warning" role="status">{t("该帧率高于当前屏幕刷新率，视频仍会按 {fps} FPS 输出，但可能包含重复帧并增加文件大小。", { fps: draftFps })}</p>}
             </div>
             <footer>
               <button disabled={savingSettings} onClick={() => setSettingsOpen(false)}>{t("取消")}</button>

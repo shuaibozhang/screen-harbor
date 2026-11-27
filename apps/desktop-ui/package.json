@@ -1,7 +1,7 @@
 {
   "name": "@screenharbor/desktop-ui",
   "private": true,
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.10",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,11 +10,12 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-switch": "latest",
     "@tauri-apps/api": "latest",
-    "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "reicon-react": "1.2.6",
     "zustand": "latest"
   },
   "devDependencies": {

@@ -1,12 +1,12 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
-  AlertTriangle,
+  TriangleWarning,
   ArrowLeft,
-  CheckCircle2,
+  CheckCircle,
   FolderOpen,
-  LoaderCircle,
-  RotateCcw,
-} from "lucide-react";
+  Loader,
+  Restart,
+} from "reicon-react";
 import type { RecordingArtifact, RecordingDetails } from "./domain";
 import { localizeRelativeTime, useI18n } from "./i18n";
 
@@ -56,11 +56,11 @@ function statusText(artifact: RecordingArtifact, t: (source: string) => string) 
 }
 
 function StatusIcon({ artifact }: { artifact: RecordingArtifact }) {
-  if (artifact.status === "completed") return <CheckCircle2 size={16} />;
+  if (artifact.status === "completed") return <CheckCircle size={16} />;
   if (artifact.status === "processing" || artifact.status === "pending") {
-    return <LoaderCircle className="spinning" size={16} />;
+    return <Loader className="spinning" size={16} />;
   }
-  return <AlertTriangle size={16} />;
+  return <TriangleWarning size={16} />;
 }
 
 export function RecordingResult({
@@ -126,7 +126,7 @@ export function RecordingResult({
               <div className="artifact-failure">
                 <small>{details.preview.error ?? t("预览生成失败，高清母版不受影响。")}</small>
                 <button type="button" disabled={retrying} onClick={onRetryPreview}>
-                  <RotateCcw size={14} />{t(retrying ? "正在重试…" : "重试预览")}
+                  <Restart size={14} />{t(retrying ? "正在重试…" : "重试预览")}
                 </button>
               </div>
             ) : (
@@ -142,7 +142,7 @@ export function RecordingResult({
               <div className="artifact-failure">
                 <small>{details.cover.error ?? t("封面生成失败，视频文件不受影响。")}</small>
                 <button type="button" disabled={retryingCover} onClick={onRetryCover}>
-                  <RotateCcw size={14} />{t(retryingCover ? "正在重试…" : "重试封面")}
+                  <Restart size={14} />{t(retryingCover ? "正在重试…" : "重试封面")}
                 </button>
               </div>
             ) : (
@@ -157,7 +157,7 @@ export function RecordingResult({
               <div className="artifact-failure">
                 <small>{details.highResolutionCover.error ?? t("高清封面生成失败，视频文件不受影响。")}</small>
                 <button type="button" disabled={retryingCover} onClick={onRetryCover}>
-                  <RotateCcw size={14} />{t(retryingCover ? "正在重试…" : "重试双封面")}
+                  <Restart size={14} />{t(retryingCover ? "正在重试…" : "重试双封面")}
                 </button>
               </div>
             ) : (

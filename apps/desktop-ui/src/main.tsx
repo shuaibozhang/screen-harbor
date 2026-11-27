@@ -4,6 +4,7 @@ import { App } from "./App";
 import { RecordingControls } from "./RecordingControls";
 import { SelectionControls } from "./SelectionControls";
 import { I18nProvider } from "./i18n";
+import "./motion.css";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 

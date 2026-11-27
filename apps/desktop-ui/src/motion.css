@@ -1,0 +1,43 @@
+:root {
+  --feedback-duration: 120ms;
+  --panel-duration: 160ms;
+  --settle: cubic-bezier(.2, .75, .25, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button, .picker-option, .record-key, .picker-value, .picker-line svg,
+  .sage-switch span, .input-toggle span, .recording-state {
+    transition-property: background-color, border-color, color, opacity, scale, transform, filter;
+    transition-duration: var(--feedback-duration);
+    transition-timing-function: var(--settle);
+  }
+  button:active:not(:disabled, .record-button, .sage-switch, .input-toggle) {
+    scale: .98;
+    transition-duration: 65ms;
+  }
+  .capacity-needle { transition: transform 220ms var(--settle); }
+  .picker-menu { transform-origin: var(--radix-select-content-transform-origin); }
+  .picker-menu[data-state=open], .settings-dialog, .delete-dialog {
+    animation: panel-in var(--panel-duration) var(--settle);
+  }
+  .picker-menu[data-state=closed] { animation: panel-out 95ms ease-in; }
+  .settings-backdrop, .home-alert, .home-empty { animation: appear var(--feedback-duration) ease-out; }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(3px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes panel-out {
+  to { opacity: 0; transform: scale(.985); }
+}
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .record-button:active:not(:disabled) .record-key { transform: none; }
+}

@@ -50,6 +50,10 @@ npm test
 npm run package:windows
 ```
 
+如需在每次打包成功后覆盖共享目录里的安装包，可在项目根目录的 `.env.packaging` 中设置 `SCREENHARBOR_SHARED_INSTALLER`，值为目标 EXE 的完整路径。目标文件夹需已存在。
+
+在同一文件中设置 `SCREENHARBOR_INSTALL_AFTER_PACKAGE=1`，打包后会自动安装到本机，并重新打开此前正在运行的程序。录制或媒体处理期间会保留安装包，任务结束后可运行 `npm run postpackage:windows` 完成升级。
+
 维护者可使用下面的命令生成带校验文件的 Beta 发布目录：
 
 ```powershell

@@ -183,6 +183,7 @@ struct AppSnapshot {
     recording_state: RecordingState,
     save_directory: String,
     save_directory_available_bytes: Option<u64>,
+    save_directory_total_bytes: Option<u64>,
     global_shortcut_available: bool,
     microphone: InputSnapshot,
     system_audio: InputSnapshot,
@@ -344,7 +345,8 @@ fn get_app_snapshot(
         .map_err(|_| "recording state is unavailable".to_owned())?
         .state();
     let save_directory = current_save_directory(&state)?;
-    let save_directory_available_bytes = available_space(&save_directory).ok();
+    let (save_directory_available_bytes, save_directory_total_bytes) =
+        disk_space(&save_directory).ok().unzip();
     let index = recording_index(&state, &app)?;
     // The user may remove a recording group outside ScreenHarbor. Reconcile on
     // every library snapshot so stale database rows never outlive the files
@@ -413,6 +415,7 @@ fn get_app_snapshot(
         recording_state,
         save_directory: display_path(&save_directory),
         save_directory_available_bytes,
+        save_directory_total_bytes,
         global_shortcut_available: state.global_shortcut_available.load(Ordering::Relaxed),
         microphone: audio_input_snapshot(
             audio_config.microphone,
@@ -1545,8 +1548,8 @@ fn run_storage_watchdog(app: tauri::AppHandle, directory: PathBuf, cancelled: Ar
         if cancelled.load(Ordering::Acquire) {
             return;
         }
-        let (health, available_bytes) = match available_space(&directory) {
-            Ok(available) => (storage_health(available), Some(available)),
+        let (health, available_bytes) = match disk_space(&directory) {
+            Ok((available, _)) => (storage_health(available), Some(available)),
             Err(_) => (StorageHealth::Unavailable, None),
         };
         if previous != Some(health) {
@@ -2285,35 +2288,37 @@ fn validate_recording_directory(directory: &std::path::Path) -> Result<PathBuf, 
     let cleanup_result = fs::remove_file(&probe);
     probe_result.map_err(|error| format!("recording directory write test failed: {error}"))?;
     cleanup_result.map_err(|error| format!("failed to clean up directory write test: {error}"))?;
-    let free = available_space(&directory)?;
+    let (free, _) = disk_space(&directory)?;
     if free < STORAGE_CRITICAL_BYTES {
         return Err("recording directory has less than 512 MB available".to_owned());
     }
     Ok(directory)
 }
 
-fn available_space(directory: &std::path::Path) -> Result<u64, String> {
+fn disk_space(directory: &std::path::Path) -> Result<(u64, u64), String> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
-    let path = directory
-        .as_os_str()
-        .encode_wide()
-        .chain(Some(0))
-        .collect::<Vec<_>>();
+    let mut path: Vec<_> = directory.as_os_str().encode_wide().collect();
+    // Windows requires a trailing separator for the root of a network share.
+    if !path.ends_with(&[b'\\' as u16]) && !path.ends_with(&[b'/' as u16]) {
+        path.push(b'\\' as u16);
+    }
+    path.push(0);
     let mut available = 0_u64;
+    let mut total = 0_u64;
     let result = unsafe {
         GetDiskFreeSpaceExW(
             path.as_ptr(),
             &mut available,
-            std::ptr::null_mut(),
+            &mut total,
             std::ptr::null_mut(),
         )
     };
     if result == 0 {
         Err(std::io::Error::last_os_error().to_string())
     } else {
-        Ok(available)
+        Ok((available, total))
     }
 }
 

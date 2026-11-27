@@ -58,7 +58,8 @@ export interface RecordingDetails {
 export interface AppSnapshot {
   recordingState: RecordingState;
   saveDirectory: string;
-  saveDirectoryAvailableBytes?: number;
+  saveDirectoryAvailableBytes?: number | null;
+  saveDirectoryTotalBytes?: number | null;
   globalShortcutAvailable: boolean;
   microphone: AudioInputSnapshot;
   systemAudio: AudioInputSnapshot;

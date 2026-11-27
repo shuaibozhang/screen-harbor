@@ -1,4 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ScreenHarbor">
-  <path fill="#566a5d" d="M62 140c0-23 13-43 34-54L278 13c22-12 49-12 71 0l101 51c19 10 19 28 0 38L224 217c-21 11-46 11-67 0l-63-32c-20-10-32-27-32-45Z"/>
-  <path fill="#b65b54" d="M43 382c0-18 11-35 27-44l227-130c22-13 48-13 69 0l82 47c25 14 25 38 0 52L213 459c-22 14-49 14-71 2l-71-41c-18-10-28-23-28-38Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="ScreenHarbor">
+  <defs>
+    <linearGradient id="case" x2=".18" y2="1">
+      <stop stop-color="#131313"/><stop offset=".16" stop-color="#070707"/>
+      <stop offset=".57" stop-color="#020202"/><stop offset=".93" stop-color="#0a0a0a"/><stop offset="1" stop-color="#393738"/>
+    </linearGradient>
+    <radialGradient id="collar">
+      <stop offset=".90" stop-color="#0b0304"/><stop offset=".94" stop-color="#0d0304"/>
+      <stop offset=".98" stop-color="#040404"/><stop offset="1" stop-color="#080808"/>
+    </radialGradient>
+    <linearGradient id="lip" x1=".12" y1="0" x2=".85" y2="1">
+      <stop stop-color="#897777"/><stop offset=".20" stop-color="#60484b"/><stop offset=".40" stop-color="#302426"/>
+      <stop offset=".57" stop-color="#58484b"/><stop offset=".80" stop-color="#695b5d"/><stop offset="1" stop-color="#352d2e"/>
+    </linearGradient>
+    <radialGradient id="glass">
+      <stop stop-color="#0d0204"/><stop offset=".60" stop-color="#070203"/><stop offset=".83" stop-color="#0e0305"/>
+      <stop offset=".95" stop-color="#1b070a"/><stop offset=".985" stop-color="#31171c"/><stop offset="1" stop-color="#594247"/>
+    </radialGradient>
+    <radialGradient id="upper">
+      <stop stop-color="#481016" stop-opacity=".90"/><stop offset=".38" stop-color="#390c11" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#2a080c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lower">
+      <stop stop-color="#4d1016" stop-opacity=".69"/><stop offset=".53" stop-color="#390b11" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#240609" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="face"><circle cx="512" cy="512" r="446"/></clipPath>
+    <radialGradient id="socket">
+      <stop offset=".76" stop-color="#500910"/><stop offset=".87" stop-color="#270306"/>
+      <stop offset="1" stop-color="#1e0205" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1=".38" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ff8a91"/><stop offset=".18" stop-color="#ed5668"/><stop offset=".5" stop-color="#da324c"/>
+      <stop offset=".82" stop-color="#b11a2e"/><stop offset="1" stop-color="#8e1421"/>
+    </linearGradient>
+    <radialGradient id="red">
+      <stop stop-color="#d01a2a"/><stop offset=".82" stop-color="#d1192b"/>
+      <stop offset=".92" stop-color="#d0192a"/><stop offset=".965" stop-color="#cf1929" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#ce1929" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="512" cy="513" r="491" fill="url(#case)"/>
+  <circle cx="512" cy="511" r="487" fill="url(#collar)"/>
+  <circle cx="512" cy="512" r="451" fill="#190e10"/>
+  <circle cx="512" cy="512" r="449.5" fill="url(#lip)"/>
+  <circle cx="512" cy="512" r="446" fill="url(#glass)"/>
+  <g clip-path="url(#face)">
+    <ellipse cx="507" cy="225" rx="226" ry="168" fill="url(#upper)"/>
+    <ellipse cx="510" cy="808" rx="442" ry="321" fill="url(#lower)"/>
+  </g>
+  <circle cx="512" cy="516" r="154" fill="url(#socket)"/>
+  <circle cx="512" cy="513" r="134" fill="#550c16"/>
+  <circle cx="512" cy="512" r="131.5" fill="url(#bevel)"/>
+  <circle cx="512" cy="512" r="131.5" fill="url(#red)"/>
 </svg>

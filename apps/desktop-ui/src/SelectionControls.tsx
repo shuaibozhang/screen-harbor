@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Play, RotateCcw, X } from "lucide-react";
+import { Restart, X } from "reicon-react";
+import screenHarborMark from "../../../src-tauri/icons/app-icon.svg";
 import { useEffect, useState } from "react";
 import type { RecordingPreferences, RecordingState, RegionSelection } from "./domain";
 import { useI18n } from "./i18n";
-import "./selection-controls.css";
+import "./capture-toolbar.css";
 
 export function SelectionControls() {
   const { t } = useI18n();
@@ -116,10 +117,13 @@ export function SelectionControls() {
     }
   };
   const isDrawing = phase === "selecting" || drawing;
+  const hint = isDrawing ? t("单击选窗口 · 拖动自由框选 · Esc 取消")
+    : phase === "countdown" ? t(preferences.countdownEnabled ? "Esc 取消" : "正在启动录制")
+    : null;
 
   return (
-    <main className="selection-controls-shell">
-      <div className="selection-controls-bar">
+    <main className="capture-toolbar">
+      <div className="capture-readout">
         <strong>
           {isDrawing
             ? t("智能选择区域")
@@ -129,28 +133,22 @@ export function SelectionControls() {
               ? `${selection.captureRect.width} × ${selection.captureRect.height}`
               : t("等待选区")}
         </strong>
-        <span>
-          {isDrawing
-            ? t("单击选窗口 · 拖动自由框选 · Esc 取消")
-            : phase === "countdown"
-              ? preferences.countdownEnabled ? t("Esc 取消") : t("正在启动录制")
-              : t("拖边框缩放 · 顶部手柄移动")}
-        </span>
+        {error ? <small className="capture-error" title={error} role="alert">{error}</small>
+          : hint && <small>{hint}</small>}
+      </div>
         {phase !== "countdown" && !isDrawing && (
           <button onClick={() => void invoke("redraw_selection")}>
-            <RotateCcw size={15} />{t("重新框选")}
+            <Restart size={15} />{t("重新框选")}
           </button>
         )}
         {!isDrawing && (
           <button className="primary" disabled={!selection || phase === "countdown"} onClick={() => void start()}>
-            <Play size={15} />{t("开始录制")}
+            <img src={screenHarborMark} width={22} height={22} alt="" draggable={false} />{t("开始录制")}
           </button>
         )}
         <button className="icon" aria-label={t("取消")} onClick={() => void invoke(phase === "countdown" ? "cancel_countdown" : "cancel_selection")}>
           <X size={16} />
         </button>
-      </div>
-      {error && <div className="selection-controls-error">{error}</div>}
     </main>
   );
 }

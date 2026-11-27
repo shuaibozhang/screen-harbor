@@ -5,6 +5,7 @@ const developmentSnapshot: AppSnapshot = {
   recordingState: "idle",
   saveDirectory: "D:\\ScreenHarbor\\Recordings",
   saveDirectoryAvailableBytes: 128 * 1024 * 1024 * 1024,
+  saveDirectoryTotalBytes: 512 * 1024 * 1024 * 1024,
   globalShortcutAvailable: true,
   microphone: {
     enabled: true,

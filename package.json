@@ -1,7 +1,7 @@
 {
   "name": "screenharbor",
   "private": true,
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.10",
   "workspaces": [
     "apps/*"
   ],
@@ -11,6 +11,7 @@
     "provision:ffmpeg": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/provision-ffmpeg.ps1",
     "desktop:build": "npm run provision:ffmpeg && tauri build --no-bundle",
     "package:windows": "npm run provision:ffmpeg && tauri build --bundles nsis",
+    "postpackage:windows": "node --env-file-if-exists=.env.packaging scripts/share-installer.mjs",
     "release:beta": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-beta-release.ps1",
     "build": "npm run build --workspace @screenharbor/desktop-ui",
     "test": "npm run test:ui && npm run test:recording-validator",

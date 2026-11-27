@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ScreenHarbor",
-  "version": "0.2.0-beta.1",
+  "version": "0.2.0-beta.10",
   "identifier": "com.screenharbor.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -14,10 +14,11 @@
       {
         "label": "main",
         "title": "ScreenHarbor",
+        "backgroundColor": "#191b1a",
         "width": 680,
-        "height": 920,
+        "height": 575,
         "minWidth": 600,
-        "minHeight": 680,
+        "minHeight": 420,
         "center": true,
         "decorations": false,
         "resizable": true
@@ -25,6 +26,7 @@
       {
         "label": "selection",
         "title": "ScreenHarbor 选区控制",
+        "backgroundColor": "#191b1a",
         "url": "index.html?window=selection-controls",
         "width": 520,
         "height": 56,
@@ -39,6 +41,7 @@
       {
         "label": "recording-controls",
         "title": "ScreenHarbor 录制控制",
+        "backgroundColor": "#191b1a",
         "url": "index.html?window=recording-controls",
         "width": 680,
         "height": 56,
@@ -61,13 +64,18 @@
   },
   "bundle": {
     "active": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": { "installerIcon": "icons/icon.ico" }
+    },
     "targets": [
       "nsis"
     ],
     "shortDescription": "ScreenHarbor Windows screen recorder",
     "longDescription": "A lightweight Windows screen recorder focused on clear capture controls and reliable local output.",
     "resources": {
-      "resources/ffmpeg/": "ffmpeg/"
+      "resources/ffmpeg/": "ffmpeg/",
+      "resources/Reicon-LICENSE.txt": "licenses/Reicon.txt"
     }
   }
 }
