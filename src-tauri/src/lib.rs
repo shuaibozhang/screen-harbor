@@ -1306,11 +1306,23 @@ fn start_capture(
         .ok_or_else(|| "recording controls window is unavailable".to_owned())?;
     position_capture_toolbar(&controls, &selection, CaptureToolbar::Recording)?;
     #[cfg(target_os = "windows")]
-    {
-        let hwnd = controls.hwnd().map_err(|error| error.to_string())?;
-        frameflow_windows::exclude_window_from_capture(hwnd.0 as isize)
-            .map_err(|error| error.to_string())?;
-    }
+    let mut controls_excluded_from_capture = {
+        match controls.hwnd() {
+            Ok(hwnd) => match frameflow_windows::exclude_window_from_capture(hwnd.0 as isize) {
+                Ok(()) => true,
+                Err(error) => {
+                    eprintln!(
+                        "warning: exclude_window_from_capture failed before showing recording-controls ({error}); will retry after show"
+                    );
+                    false
+                }
+            },
+            Err(error) => {
+                eprintln!("warning: recording-controls hwnd unavailable: {error}");
+                false
+            }
+        }
+    };
 
     if let Some(native) = state
         .native_selection
@@ -1324,7 +1336,9 @@ fn start_capture(
     // Commit removal of the selection toolbar before WGC observes the desktop.
     // The native border remains visible but is click-through and excluded from capture.
     overlay.hide().map_err(|error| error.to_string())?;
-    frameflow_windows::flush_desktop_compositor().map_err(|error| error.to_string())?;
+    if let Err(error) = frameflow_windows::flush_desktop_compositor() {
+        eprintln!("warning: flush_desktop_compositor failed before capture start: {error}");
+    }
 
     let save_directory = current_save_directory(&state)?;
     let (temporary_path, output_path) = allocate_recording_paths(&save_directory)?;
@@ -1382,6 +1396,20 @@ fn start_capture(
         .lock()
         .map_err(|_| "capture state is unavailable".to_owned())? = Some(capture);
     controls.show().map_err(|error| error.to_string())?;
+    #[cfg(target_os = "windows")]
+    if !controls_excluded_from_capture {
+        if let Ok(hwnd) = controls.hwnd() {
+            if let Err(error) = frameflow_windows::exclude_window_from_capture(hwnd.0 as isize) {
+                eprintln!(
+                    "warning: exclude_window_from_capture failed after showing recording-controls ({error}); continuing without capture exclusion"
+                );
+            } else {
+                controls_excluded_from_capture = true;
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    let _ = controls_excluded_from_capture;
     app.emit("recording://state-changed", next_state)
         .map_err(|error| error.to_string())?;
     if let Err(error) = start_storage_watchdog(app.clone(), save_directory) {

@@ -34,7 +34,7 @@ use windows::{
             MF_MT_AVG_BITRATE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
             MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
             MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SINK_WRITER_D3D_MANAGER,
-            MF_SINK_WRITER_DISABLE_THROTTLING, MF_TRANSCODE_CONTAINERTYPE, MF_VERSION,
+            MF_TRANSCODE_CONTAINERTYPE, MF_VERSION,
         },
         System::Com::CoTaskMemFree,
     },
@@ -132,17 +132,46 @@ impl Mp4Writer {
         video: Mp4VideoConfig,
         include_audio: bool,
     ) -> Result<Self, PlatformError> {
+        match Self::create_with_mode(path, device, context, video, include_audio, true) {
+            Ok(writer) => Ok(writer),
+            Err(hardware_error) => {
+                eprintln!(
+                    "hardware H.264 encoder initialization failed ({hardware_error}); falling back to software H.264 encoder"
+                );
+                Self::create_with_mode(path, device, context, video, include_audio, false)
+                    .map_err(|software_error| {
+                        PlatformError::MediaFoundation(format!(
+                            "hardware encoder failed ({hardware_error}); software fallback failed ({software_error})"
+                        ))
+                    })
+            }
+        }
+    }
+
+    fn create_with_mode(
+        path: &Path,
+        device: &ID3D11Device,
+        context: &ID3D11DeviceContext,
+        video: Mp4VideoConfig,
+        include_audio: bool,
+        enable_hardware_transforms: bool,
+    ) -> Result<Self, PlatformError> {
         let mut manager = None;
         let mut reset_token = 0;
         unsafe { MFCreateDXGIDeviceManager(&mut reset_token, &mut manager)? };
         let manager = manager.ok_or_else(windows::core::Error::from_win32)?;
         unsafe { manager.ResetDevice(device, reset_token)? };
 
-        let attributes = create_attributes(4)?;
+        // Keep SinkWriter throttling enabled so Media Foundation applies backpressure
+        // instead of queuing unbounded NV12 GPU textures when encoding falls behind.
+        // The WGC capture thread is decoupled via LatestValue + OutputClock.
+        let attributes = create_attributes(3)?;
         unsafe {
-            attributes.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1)?;
+            attributes.SetUINT32(
+                &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS,
+                u32::from(enable_hardware_transforms),
+            )?;
             attributes.SetUnknown(&MF_SINK_WRITER_D3D_MANAGER, &manager)?;
-            attributes.SetUINT32(&MF_SINK_WRITER_DISABLE_THROTTLING, 1)?;
             attributes.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_MPEG4)?;
         }
 
@@ -194,7 +223,7 @@ impl Mp4Writer {
             video_stream,
             audio_stream,
             _device_manager: manager,
-            converter: GpuBgraToNv12::new(device, context, video)?,
+            converter: GpuBgraToNv12::new(device, context, video, enable_hardware_transforms)?,
             timeline: SampleTimeline::new(video.frame_rate),
             encoder,
         })
@@ -298,12 +327,14 @@ impl Mp4Writer {
 
 struct GpuBgraToNv12 {
     device: ID3D11Device,
+    context: ID3D11DeviceContext,
     video_device: ID3D11VideoDevice,
     video_context: ID3D11VideoContext,
     enumerator: ID3D11VideoProcessorEnumerator,
     processor: ID3D11VideoProcessor,
     output_width: u32,
     output_height: u32,
+    bind_video_encoder: bool,
 }
 
 impl GpuBgraToNv12 {
@@ -311,6 +342,7 @@ impl GpuBgraToNv12 {
         device: &ID3D11Device,
         context: &ID3D11DeviceContext,
         video: Mp4VideoConfig,
+        bind_video_encoder: bool,
     ) -> Result<Self, PlatformError> {
         let video_device: ID3D11VideoDevice = device.cast()?;
         let video_context: ID3D11VideoContext = context.cast()?;
@@ -334,17 +366,19 @@ impl GpuBgraToNv12 {
         let processor = unsafe { video_device.CreateVideoProcessor(&enumerator, 0)? };
         Ok(Self {
             device: device.clone(),
+            context: context.clone(),
             video_device,
             video_context,
             enumerator,
             processor,
             output_width: video.output_width,
             output_height: video.output_height,
+            bind_video_encoder,
         })
     }
 
     fn convert(&self, source: &ID3D11Texture2D) -> Result<ID3D11Texture2D, PlatformError> {
-        let description = D3D11_TEXTURE2D_DESC {
+        let mut description = D3D11_TEXTURE2D_DESC {
             Width: self.output_width,
             Height: self.output_height,
             MipLevels: 1,
@@ -355,15 +389,29 @@ impl GpuBgraToNv12 {
                 Quality: 0,
             },
             Usage: D3D11_USAGE_DEFAULT,
-            BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_VIDEO_ENCODER.0) as u32,
+            BindFlags: if self.bind_video_encoder {
+                (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_VIDEO_ENCODER.0) as u32
+            } else {
+                D3D11_BIND_RENDER_TARGET.0 as u32
+            },
             CPUAccessFlags: 0,
             MiscFlags: 0,
         };
         let mut destination = None;
-        unsafe {
+        let create_result = unsafe {
             self.device
                 .CreateTexture2D(&description, None, Some(&mut destination))
-                .map_err(|error| media_error("create NV12 texture", error))?;
+        };
+        if create_result.is_err() && self.bind_video_encoder {
+            description.BindFlags = D3D11_BIND_RENDER_TARGET.0 as u32;
+            destination = None;
+            unsafe {
+                self.device
+                    .CreateTexture2D(&description, None, Some(&mut destination))
+                    .map_err(|error| media_error("create NV12 texture", error))?;
+            }
+        } else {
+            create_result.map_err(|error| media_error("create NV12 texture", error))?;
         }
         let destination = destination.ok_or_else(windows::core::Error::from_win32)?;
 
@@ -421,6 +469,7 @@ impl GpuBgraToNv12 {
         };
         unsafe { ManuallyDrop::drop(&mut streams[0].pInputSurface) };
         result.map_err(|error| media_error("convert BGRA texture to NV12", error))?;
+        unsafe { self.context.Flush() };
         Ok(destination)
     }
 }
